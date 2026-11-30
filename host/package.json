@@ -1,0 +1,15 @@
+{
+  "name": "gmmk-pro-clock",
+  "version": "1.0.0",
+  "description": "Sends the local time to a GMMK Pro running the philihp QMK keymap, over Raw HID.",
+  "type": "module",
+  "main": "clock-sync.mjs",
+  "scripts": {
+    "start": "node clock-sync.mjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "node-hid": "^3.1.0"
+  }
+}

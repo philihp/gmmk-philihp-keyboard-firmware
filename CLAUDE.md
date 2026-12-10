@@ -48,19 +48,17 @@ Context for Claude when it works on this repository. Read README.md for the user
 - Right column, top to bottom: Del 72, PgUp 75, PgDn 86, End 82
 - The encoder press has no LED.
 
-## Host program (host/)
+## Host program (desk-agent, not in this repository)
 
-- Node.js 20+, ESM, `node-hid`. Tests use the built-in `node:test` (`npm test`).
-- `time-packet.mjs` has pure functions (packet building, device match). `clock-sync.mjs` sends the time to every matching Raw HID interface every 15 s. Each sync opens, writes and closes the device, so unplug, sleep and time zone changes need no special handling.
-- node-hid needs a leading report ID byte 0 before the 32-byte report.
-- `install-launch-agent.sh` installs the LaunchAgent `com.philihp.gmmk-pro-clock` (RunAtLoad, KeepAlive).
-- Protocol: see README.md.
+- The program that sends the time is `~/work/desk-agent` (LaunchAgent `com.philihp.desk-agent`). It replaced `host/` of this repository on 2026-12-10. It also drives the S14Clock. Read its CLAUDE.md before you change it.
+- The keyboard code there is `src/keyboard/` (`time-packet.mjs`, `sync.mjs`). It sends the time to every matching Raw HID interface every 15 s. Each sync opens, writes and closes the device.
+- This repository owns the Raw HID protocol (README.md). If you change `clock.c`, change desk-agent too.
 
 ## Decisions and their reasons
 
 - Knob output: the owner chose spare keycodes (F17–F19), not Raw HID, for the knob. F20–F24 do not work on macOS.
 - Push-to-talk on the knob press: F19 as a normal held key, plus NKRO on by default. A joystick button was considered, but common voice apps do not accept a joystick button as push-to-talk.
-- The clock needs the host, because the keyboard has no real-time clock. We use Raw HID because it is private and the program needs no keyboard focus.
+- The clock needs a program on the Mac, because the keyboard has no real-time clock. We use Raw HID because it is private and the program needs no keyboard focus.
 - Choices that the owner did not specify (ask before you change them): the number keys show the ones digit of the minute; the seconds keys use the hour color; clock keys at 40% brightness and saturation 160; background saturation 96; "fade through pastels" means fade from full color to pastel, not a pastel flash.
 
 ## History of requests (in order)
@@ -70,6 +68,7 @@ Context for Claude when it works on this repository. Read README.md for the user
 3. Hold the last splash; older splashes fade at full speed. Then: hold 250 ms, and fade through pastels.
 4. Background: 5% pastel, 1/3 of the wheel from the splash hue.
 5. Clock on the F keys, the number keys and the right column (as in README.md).
+6. Move the host program to desk-agent, together with the S14Clock updates.
 
 ## Open items
 

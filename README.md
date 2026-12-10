@@ -6,7 +6,7 @@ Custom [QMK](https://qmk.fm) firmware for the Glorious GMMK Pro (75%, ANSI). The
 - Push-to-talk on the knob press.
 - A custom lighting effect: a color splash on each key press, a dim pastel background, and a clock on the F keys, the number keys and the right column.
 
-The clock needs a small program on the Mac (`host/`). The program sends the local time to the keyboard.
+The clock needs a program on the Mac that sends the local time to the keyboard. That program is **desk-agent**, in its own repository (`~/work/desk-agent`).
 
 ## Contents
 
@@ -14,7 +14,6 @@ The clock needs a small program on the Mac (`host/`). The program sends the loca
 |---|---|
 | `keymap/` | The QMK keymap source. QMK compiles it as `keyboards/gmmk/pro/<rev>/ansi/keymaps/philihp`. |
 | `firmware/` | Built `.bin` files for Rev 1 and Rev 2. |
-| `host/` | The Node.js program that sends the time to the keyboard. |
 | `build.sh` | Builds the firmware for both revisions. |
 
 ## Keys
@@ -42,7 +41,7 @@ The keyboard starts in the **hue clock splash** effect at full brightness on eac
 
 ### Clock
 
-The clock shows only when the host program runs. Example at 2:47:33 PM:
+The clock shows only when desk-agent runs. Example at 2:47:33 PM:
 
 | Keys | Shows | Example |
 |---|---|---|
@@ -98,22 +97,9 @@ To go back to the stock firmware, flash the Glorious firmware `.bin` from the Gl
 
 ## Run the clock program
 
-You need Node.js 20 or later (`brew install node`).
+desk-agent sends the time to the keyboard every 15 seconds. It also controls the S14Clock. For the installation, see the README.md of desk-agent.
 
-```sh
-cd host
-npm install
-npm test        # unit tests
-npm start       # sends the time every 15 seconds; Ctrl+C stops it
-```
-
-To start the program at login and keep it running:
-
-```sh
-./install-launch-agent.sh
-```
-
-If you move the folder, run the script again. The log is `~/Library/Logs/com.philihp.gmmk-pro-clock.log`.
+Before desk-agent, this repository had the program in `host/`, with the LaunchAgent `com.philihp.gmmk-pro-clock`. The installer of desk-agent removes that LaunchAgent.
 
 ## Build the firmware
 
@@ -122,7 +108,7 @@ If you move the folder, run the script again. The log is `~/Library/Logs/com.phi
 
 ## Raw HID protocol
 
-The host sends 32-byte reports on the QMK Raw HID interface (usage page `0xFF60`, usage `0x61`, VID `0x320F`, PID `0x5044`).
+desk-agent sends 32-byte reports on the QMK Raw HID interface (usage page `0xFF60`, usage `0x61`, VID `0x320F`, PID `0x5044`).
 
 | Byte | Value |
 |---|---|

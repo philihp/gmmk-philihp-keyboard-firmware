@@ -50,6 +50,7 @@ Context for Claude when it works on this repository. Read README.md for the user
 
 ## Host program (host/)
 
+- [desk-agent](https://github.com/philihp/desk-agent) replaces this program. It sends the same report, and it also drives the S14Clock. Make new host features in desk-agent. Its installer removes the `com.philihp.gmmk-pro-clock` LaunchAgent.
 - Node.js 20+, ESM, `node-hid`. Tests use the built-in `node:test` (`npm test`).
 - `time-packet.mjs` has pure functions (packet building, device match). `clock-sync.mjs` sends the time to every matching Raw HID interface every 15 s. Each sync opens, writes and closes the device, so unplug, sleep and time zone changes need no special handling.
 - node-hid needs a leading report ID byte 0 before the 32-byte report.

@@ -6,7 +6,7 @@ Custom [QMK](https://qmk.fm) firmware for the Glorious GMMK Pro (75%, ANSI). The
 - Push-to-talk on the knob press.
 - A custom lighting effect: a color splash on each key press, a dim pastel background, and a clock on the F keys, the number keys and the right column.
 
-The clock needs a small program on the Mac (`host/`). The program sends the local time to the keyboard.
+The clock needs a program on the Mac that sends the local time to the keyboard. Use [desk-agent](https://github.com/philihp/desk-agent). It also shows Claude quota gauges and calendar countdowns on an S14Clock. The `host/` folder has a smaller program that only sends the time.
 
 ## Contents
 
@@ -14,7 +14,7 @@ The clock needs a small program on the Mac (`host/`). The program sends the loca
 |---|---|
 | `keymap/` | The QMK keymap source. QMK compiles it as `keyboards/gmmk/pro/<rev>/ansi/keymaps/philihp`. |
 | `firmware/` | Built `.bin` files for Rev 1 and Rev 2. |
-| `host/` | The Node.js program that sends the time to the keyboard. |
+| `host/` | A small Node.js program that only sends the time to the keyboard. [desk-agent](https://github.com/philihp/desk-agent) replaces it. |
 | `build.sh` | Builds the firmware for both revisions. |
 
 ## Keys
@@ -97,6 +97,12 @@ dfu-util -a 0 -d 0483:df11 -s 0x08000000:leave -D firmware/gmmk_pro_rev1_ansi_ph
 To go back to the stock firmware, flash the Glorious firmware `.bin` from the Glorious support site. QMK firmware does not work with Glorious Core.
 
 ## Run the clock program
+
+Use [desk-agent](https://github.com/philihp/desk-agent). Its README tells you how to install it. Its installer also stops and removes the `host/` LaunchAgent below.
+
+Do not run desk-agent and `host/` at the same time.
+
+### Run host/ without desk-agent
 
 You need Node.js 20 or later (`brew install node`).
 

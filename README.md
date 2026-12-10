@@ -6,7 +6,7 @@ Custom [QMK](https://qmk.fm) firmware for the Glorious GMMK Pro (75%, ANSI). The
 - Push-to-talk on the knob press.
 - A custom lighting effect: a color splash on each key press, a dim pastel background, and a clock on the F keys, the number keys and the right column.
 
-The clock needs a program on the Mac that sends the local time to the keyboard. That program is **desk-agent**, in its own repository (`~/work/desk-agent`).
+The clock needs a program on the Mac that sends the local time to the keyboard. That program is [desk-agent](https://github.com/philihp/desk-agent), in its own repository. It also shows Claude quota gauges and calendar countdowns on an S14Clock.
 
 ## Contents
 
@@ -97,7 +97,7 @@ To go back to the stock firmware, flash the Glorious firmware `.bin` from the Gl
 
 ## Run the clock program
 
-desk-agent sends the time to the keyboard every 15 seconds. It also controls the S14Clock. For the installation, see the README.md of desk-agent.
+desk-agent sends the time to the keyboard every 15 seconds. It also controls the S14Clock. For the installation, see the [desk-agent README](https://github.com/philihp/desk-agent#readme).
 
 Before desk-agent, this repository had the program in `host/`, with the LaunchAgent `com.philihp.gmmk-pro-clock`. The installer of desk-agent removes that LaunchAgent.
 

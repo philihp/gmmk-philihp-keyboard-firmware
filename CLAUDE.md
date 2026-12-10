@@ -50,7 +50,7 @@ Context for Claude when it works on this repository. Read README.md for the user
 
 ## Host program (desk-agent, not in this repository)
 
-- The program that sends the time is `~/work/desk-agent` (LaunchAgent `com.philihp.desk-agent`). It replaced `host/` of this repository on 2026-12-10. It also drives the S14Clock. Read its CLAUDE.md before you change it.
+- The program that sends the time is [desk-agent](https://github.com/philihp/desk-agent) (local checkout `~/work/desk-agent`, LaunchAgent `com.philihp.desk-agent`). It replaced `host/` of this repository on 2026-12-10. It also drives the S14Clock. Read its CLAUDE.md before you change it.
 - The keyboard code there is `src/keyboard/` (`time-packet.mjs`, `sync.mjs`). It sends the time to every matching Raw HID interface every 15 s. Each sync opens, writes and closes the device.
 - This repository owns the Raw HID protocol (README.md). If you change `clock.c`, change desk-agent too.
 

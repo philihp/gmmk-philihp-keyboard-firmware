@@ -4,7 +4,8 @@
 // hue of the rainbow cycle: it moves one step each second, and it goes around
 // the full color wheel in 60 seconds.
 //
-// The picture is the time ("09:04") as large digits that scroll from right to
+// If HUE_CLOCK_SPLASH_MARQUEE is 0, the picture is black, so only the keys that
+// you press give light. If it is 1, the picture is the time ("09:04") as large digits that scroll from right to
 // left across the whole board (raster.h). It shows when the host program has
 // sent the time (clock.h). All other pixels are black.
 //
@@ -26,6 +27,9 @@ RGB_MATRIX_EFFECT(HUE_CLOCK_SPLASH)
 #    include "clock.h"
 #    include "raster.h"
 
+#    ifndef HUE_CLOCK_SPLASH_MARQUEE
+#        define HUE_CLOCK_SPLASH_MARQUEE 0
+#    endif
 #    ifndef HUE_CLOCK_SPLASH_FADE_MS
 #        define HUE_CLOCK_SPLASH_FADE_MS 1000
 #    endif
@@ -95,12 +99,12 @@ static bool HUE_CLOCK_SPLASH(effect_params_t *params) {
     RGB_MATRIX_USE_LIMITS(led_min, led_max);
     const uint8_t  max_val   = rgb_matrix_get_val();
     const uint32_t now       = hcs_now_ms();
-    const bool     has_clock = clock_is_set();
+    const bool     marquee   = HUE_CLOCK_SPLASH_MARQUEE && clock_is_set();
     const uint8_t  hue       = hcs_hue_at(now);
     for (uint8_t i = led_min; i < led_max; i++) {
         RGB_MATRIX_TEST_LED_FLAGS();
         const led_point_t p       = g_led_config.point[i];
-        const uint8_t     picture = has_clock ? raster_clock_pixel(now, p.x, p.y) : 0;
+        const uint8_t     picture = marquee ? raster_clock_pixel(now, p.x, p.y) : 0;
         const uint8_t     value   = raster_difference(picture, hcs_mask(p));
         const hsv_t       hsv     = {hue, 255, scale8(max_val, raster_gamma(value))};
         const rgb_t       c       = rgb_matrix_hsv_to_rgb(hsv);

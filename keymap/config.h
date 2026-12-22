@@ -13,4 +13,9 @@
 #define HUE_CLOCK_SPLASH_STEP_MS 1000
 #define HUE_CLOCK_SPLASH_STEPS 60
 
+// The scrolling clock: 1 = on, 0 = off (only the keys that you press give light)
+#ifndef HUE_CLOCK_SPLASH_MARQUEE
+#    define HUE_CLOCK_SPLASH_MARQUEE 0
+#endif
+
 // The settings of the number raster are in raster.h and raster.c.

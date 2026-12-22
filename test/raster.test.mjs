@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { leds, render } from './harness.mjs'
+import { leds, renderMarquee as render, renderPlain } from './harness.mjs'
 
 const HOUR = 3600000
 const MINUTE = 60000
@@ -144,4 +144,19 @@ test('without a clock the keys are black, and a strike still shows', () => {
   assert.ok(idle.every((v) => v === 0))
   assert.equal(struck[LED.space], 255)
   assert.equal(struck[LED.b], 255)
+})
+
+test('with the marquee off, the keys stay black at each second of a pass', () => {
+  const frames = renderPlain(range(PASS / 1000).map((s) => ({ ms: at(22, 28, s * 1000) })))
+  assert.ok(frames.every((frame) => duties(frame).every((v) => v === 0)))
+})
+
+test('with the marquee off, a strike lights the key and its neighbors, and then fades to black', () => {
+  const ticks = [0, 250, 500, 750, 1000, 1250]
+  const frames = renderPlain(ticks.map((tick) => ({ ms: WHITE_ZERO, hits: [{ led: LED.p, tick }] }))).map(duties)
+  const lit = frames[0].filter((v) => v > 0)
+  assert.ok(lit.length >= 6 && lit.length <= 7, `${lit.length} keys lit`)
+  assert.ok(lit.every((v) => v === 255))
+  assert.ok(frames.slice(2).every((frame, i) => frame[LED.p] < frames[i + 1][LED.p]))
+  assert.ok(frames.at(-1).every((v) => v === 0))
 })

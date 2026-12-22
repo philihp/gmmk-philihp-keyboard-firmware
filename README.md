@@ -4,7 +4,7 @@ Custom [QMK](https://qmk.fm) firmware for the Glorious GMMK Pro (75%, ANSI). The
 
 - A knob that sends spare keys, so another program can use it.
 - Push-to-talk on the knob press.
-- A custom lighting effect: the keys are the pixels of a clock with large digits that scroll past, and each key press inverts the pixels around the key.
+- A custom lighting effect: each key press lights the key and the keys around it, in a color that changes with the time. An optional clock scrolls across the keys (off by default).
 
 The clock needs a program on the Mac that sends the local time to the keyboard. That program is [desk-agent](https://github.com/philihp/desk-agent), in its own repository. It also shows Claude quota gauges and calendar countdowns on an S14Clock.
 
@@ -36,14 +36,15 @@ We use F17 to F19 because macOS ignores F20 to F24.
 
 The keyboard starts in the **hue clock splash** effect at full brightness on each power-on. Fn+W and Fn+S change the brightness until the next restart.
 
-- **Pixels.** Each LED is one pixel. A pixel has a value from 0.0 (black) to 1.0 (white). The firmware applies a gamma of 1.8 to the value and shows it in the current color.
-- **Color.** All pixels have the same hue at full saturation. The hue moves one step each second and goes around the color wheel in 60 seconds. When the clock is set, second :00 of each minute is red.
-- **Key press.** When you press a key, that key and the keys that touch it get a difference mask (new value = |value − mask|). A white pixel becomes black and fades back to white. A black pixel becomes white and fades back to black.
-- **Fade.** The newest mask holds for 250 ms. Then it fades over 1 second on an ease-out curve (mask = (1 − t)²). When you press a new key, the older mask starts its fade at once.
+- **Key press.** All keys are dark. When you press a key, that key and the keys that touch it light up and fade back to black.
+- **Color.** All lit keys have the same hue at full saturation. The hue moves one step each second and goes around the color wheel in 60 seconds. When the clock is set, second :00 of each minute is red.
+- **Fade.** The newest light holds for 250 ms. Then it fades over 1 second on an ease-out curve ((1 − t)², then a gamma of 1.8). When you press a new key, the older light starts its fade at once.
 
-### Clock
+### Scrolling clock (off)
 
-The clock shows only when desk-agent runs. Without it, all pixels are black, but a key press still shows.
+To turn the clock on, set `HUE_CLOCK_SPLASH_MARQUEE` to 1 in `keymap/config.h` and build the firmware again. The clock shows only when desk-agent runs.
+
+Each LED is then one pixel with a value from 0.0 (black) to 1.0 (white). A key press applies a difference mask (new value = |value − mask|): a white pixel becomes black and fades back to white, and a black pixel becomes white and fades back to black.
 
 The time, for example `09:04`, scrolls from right to left across the whole board as large digits. It is a 24-hour clock with a leading zero. One pass is 15 seconds, so each minute has 4 passes, and the minute never changes during a pass.
 
@@ -55,6 +56,7 @@ You can change these values in `keymap/config.h`. Then build the firmware again.
 
 | Setting | Default | What it does |
 |---|---|---|
+| `HUE_CLOCK_SPLASH_MARQUEE` | 0 | Scrolling clock: 1 = on, 0 = off |
 | `HUE_CLOCK_SPLASH_FADE_MS` | 1000 | Length of the mask fade |
 | `HUE_CLOCK_SPLASH_HOLD_MS` | 250 | Hold time of the newest mask |
 | `HUE_CLOCK_SPLASH_STEP_MS` | 1000 | Time for each hue step |
@@ -70,7 +72,7 @@ The time of one pass (`RASTER_PASS_MS`, default 15000) is in `keymap/raster.h`. 
    - "WB32 DFU" means Rev 2.
 2. Open [QMK Toolbox](https://github.com/qmk/qmk_toolbox/releases). Click **Open** and select the `.bin` file for your revision from `firmware/`. You can ignore the MCU box (it is only for ATmega boards).
 3. Put the keyboard in bootloader mode:
-   - With this firmware: press **Fn + \\** (Fn is to the right of the space bar; \\ is above Enter).
+   - With this firmware: press **Fn + \\** (Fn is the second key to the right of the space bar; \\ is above Enter).
    - Or: unplug the keyboard, hold **Esc**, and plug it in. This also clears the saved settings.
    - With the stock Glorious firmware: hold **Space + B** while you plug it in.
 4. Click **Flash**. Do not unplug the keyboard until the log says the flash is complete.

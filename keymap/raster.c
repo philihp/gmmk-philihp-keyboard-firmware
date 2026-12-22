@@ -21,12 +21,15 @@
 #define COLON_HIGH_Y 15
 #define COLON_LOW_Y 38
 #define DIGIT_WIDTH 44
-#define GLYPH_GAP 29
+// Space between two digits: three key pitches. The colon has 2.5 on each side.
+#define DIGIT_GAP 44
+#define COLON_GAP 36
 
 // The text starts just past the right edge and moves TRAVEL in one pass. The
-// longest text is 248 wide, so it is just past the left edge at the end.
+// longest text ("00:00") is 336 wide, so it is past the left edge after 588. The
+// rest of TRAVEL is a pause of about 1 second with black keys.
 #define START_X 238
-#define TRAVEL 500
+#define TRAVEL 625
 
 // A pixel is white up to a distance from the center line of a segment. Then
 // it falls on a ramp to black. The unit is 1/256 of the key pitch. The ramp
@@ -127,23 +130,17 @@ static uint8_t colon_pixel(int32_t x, int32_t y) {
 }
 
 // Distance from the left edge of a digit to the left edge of the next glyph.
-static int32_t digit_advance(uint8_t digit) {
-    return ((digit == 1 ? 0 : DIGIT_WIDTH) + GLYPH_GAP) * SUB;
+static int32_t digit_advance(uint8_t digit, int32_t gap) {
+    return ((digit == 1 ? 0 : DIGIT_WIDTH) + gap) * SUB;
 }
 
-static uint8_t hour_12(uint32_t ms) {
-    const uint8_t hour = (ms / HOUR_MS) % 12;
-    return hour == 0 ? 12 : hour;
-}
-
-// Value of the text "h:mm". x is relative to the left edge of the text.
+// Value of the text "hh:mm". x is relative to the left edge of the text.
 static uint8_t text_pixel(uint8_t hour, uint8_t minute, int32_t x, int32_t y) {
-    const bool    has_tens = hour >= 10;
-    const int32_t ones_x   = has_tens ? digit_advance(hour / 10) : 0;
-    const int32_t colon_x  = ones_x + digit_advance(hour % 10);
-    const int32_t tens_m_x = colon_x + GLYPH_GAP * SUB;
-    const int32_t ones_m_x = tens_m_x + digit_advance(minute / 10);
-    const uint8_t hours    = max_u8(has_tens ? digit_pixel(hour / 10, x, y) : 0, digit_pixel(hour % 10, x - ones_x, y));
+    const int32_t ones_x   = digit_advance(hour / 10, DIGIT_GAP);
+    const int32_t colon_x  = ones_x + digit_advance(hour % 10, COLON_GAP);
+    const int32_t tens_m_x = colon_x + COLON_GAP * SUB;
+    const int32_t ones_m_x = tens_m_x + digit_advance(minute / 10, DIGIT_GAP);
+    const uint8_t hours    = max_u8(digit_pixel(hour / 10, x, y), digit_pixel(hour % 10, x - ones_x, y));
     const uint8_t minutes  = max_u8(digit_pixel(minute / 10, x - tens_m_x, y), digit_pixel(minute % 10, x - ones_m_x, y));
     return max_u8(max_u8(hours, minutes), colon_pixel(x - colon_x, y));
 }
@@ -151,7 +148,7 @@ static uint8_t text_pixel(uint8_t hour, uint8_t minute, int32_t x, int32_t y) {
 uint8_t raster_clock_pixel(uint32_t ms, uint8_t x, uint8_t y) {
     const int32_t moved = (int32_t)((ms % RASTER_PASS_MS) * TRAVEL * SUB / RASTER_PASS_MS);
     const int32_t left  = START_X * SUB - moved;
-    return text_pixel(hour_12(ms), (ms / MINUTE_MS) % 60, x * SUB - left, y);
+    return text_pixel((ms / HOUR_MS) % 24, (ms / MINUTE_MS) % 60, x * SUB - left, y);
 }
 
 uint8_t raster_difference(uint8_t value, uint8_t mask) {

@@ -4,7 +4,7 @@
 // hue of the rainbow cycle: it moves one step each second, and it goes around
 // the full color wheel in 60 seconds.
 //
-// The picture is the time ("9:04") as large digits that scroll from right to
+// The picture is the time ("09:04") as large digits that scroll from right to
 // left across the whole board (raster.h). It shows when the host program has
 // sent the time (clock.h). All other pixels are black.
 //

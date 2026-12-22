@@ -11,7 +11,7 @@
 
 // Time for the text to scroll from past the right edge to past the left edge.
 // It must divide 60 seconds, so that the minute never changes during a pass.
-#define RASTER_PASS_MS 6000
+#define RASTER_PASS_MS 15000
 
 // Value of the pixel at LED position (x, y) at wall time `ms` of the day.
 uint8_t raster_clock_pixel(uint32_t ms, uint8_t x, uint8_t y);

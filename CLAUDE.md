@@ -40,7 +40,7 @@ Context for Claude when it works on this repository. Read README.md for the user
 - Each LED is a pixel with a perceptual value of 0–255. Order: picture (scrolling time) → difference with the mask → gamma 1.8 → brightness of the current hue at saturation 255. There is only one hue on the board at a time.
 - Mask fade curve: (1 − t)². The gamma comes after it, so the light of a black pixel falls as (1 − t)^3.6.
 - Hue = ((ms / STEP_MS) % STEPS) × 256 / STEPS. The time source is the wall clock (ms of day) when the clock is set, else `g_rgb_timer`. A day is a whole number of minutes, so :00 is red.
-- Marquee: the text `h:mm` moves 500 LED units in `RASTER_PASS_MS`. Its position is a pure function of the time of the day. Seven segments per digit, with horizontal lines at y = 0, 28 and 55. The value of a pixel is a ramp on its distance from the nearest segment, in key pitches, with a long ramp across and a short ramp down. A strike is a difference: |value − mask|.
+- Marquee: the text `hh:mm` moves 625 LED units in `RASTER_PASS_MS`. Its position is a pure function of the time of the day. Seven segments per digit, with horizontal lines at y = 0, 28 and 55. The value of a pixel is a ramp on its distance from the nearest segment, in key pitches, with a long ramp across and a short ramp down. A strike is a difference: |value − mask|.
 - The PWM is linear (no CIE curve), so the effect applies the gamma of 1.8 itself.
 
 ## LED numbers (ANSI, Rev 1 and Rev 2)
@@ -61,10 +61,12 @@ Context for Claude when it works on this repository. Read README.md for the user
 - Push-to-talk on the knob press: F19 as a normal held key, plus NKRO on by default. A joystick button was considered, but common voice apps do not accept a joystick button as push-to-talk.
 - The clock needs a program on the Mac, because the keyboard has no real-time clock. We use Raw HID because it is private and the program needs no keyboard focus.
 - Marquee (owner's request, 2026-12-22): the first version showed two still digits, hour then minute, on the five lower rows. The owner tried it on the board and could not read it. Do not go back to still digits. Movement gives more samples of each digit, because each part of it crosses many keys.
+- Speed: 625 units in 15 s (41.7 units per second). The owner tried 500 units in 6 s and asked for half of that speed, and for a 24-hour clock. `00:00` is too wide for a pass of 12 s at this speed, and the pass must divide 60 s.
+- Space between digits: 44 units. It was 29, and the owner asked for one key width (14.5) more. The two digits at the colon are also one key width farther apart.
 - The digits use the F row too, because the space bar row has too few LEDs for a line. The bottom line covers the ZXCV row and the space bar row.
 - The horizontal ramp is long so that a moving vertical line does not blink between two keys. A test protects this.
 - Black is off, and nothing on the board stays still: the pastel background, the F-key clock, the number-key clock and the seconds key are gone, because still lights hide the moving digits.
-- Choices that the owner did not specify (ask before you change them): one pass in 6 s; 12-hour clock; the mask keeps the 250 ms hold and the 1 s fade; full saturation; the side LEDs are pixels too.
+- Choices that the owner did not specify (ask before you change them): the leading zero of the hour; the pause of about 1 s between passes; the mask keeps the 250 ms hold and the 1 s fade; full saturation; the side LEDs are pixels too.
 
 ## History of requests (in order)
 
@@ -76,11 +78,12 @@ Context for Claude when it works on this repository. Read README.md for the user
 6. Move the host program to desk-agent, together with the S14Clock updates.
 7. Large numbers across the keys, with each LED as a pixel (gamma 1.8, in the current rainbow color). A key strike applies a difference mask. This replaced the splash colors, the background and the clock keys of 2 to 5.
 8. Scroll the numbers past, as on a marquee display. This replaced the still digits of 7 and the seconds key.
+9. Half the scroll speed, a 24-hour clock, and one more key width of space between the digits.
 
 ## Open items
 
 - Switches: the owner wants new **tactile** switches. He needs 82, so a 90-pack. Candidates: Gateron Type R (strong, poppy bump), Gazzew Boba U4T 62g (large, rounded bump, quieter), Akko V3 Creamy Purple Pro (light 55 gf bump, budget). Not yet chosen: sharp bump or soft bump.
-- The marquee compiled and passed the host tests, but nobody has confirmed it on the board yet (readability and speed).
+- The marquee compiled and passed the host tests, but the owner said that the first speed was "closer". Nobody has confirmed the half speed on the board yet.
 
 ## Owner preferences for this project
 

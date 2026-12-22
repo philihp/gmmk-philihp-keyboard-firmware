@@ -45,7 +45,7 @@ The keyboard starts in the **hue clock splash** effect at full brightness on eac
 
 The clock shows only when desk-agent runs. Without it, all pixels are black, but a key press still shows.
 
-The time, for example `9:04`, scrolls from right to left across the whole board as large digits. It is a 12-hour clock with no leading zero. One pass is 6 seconds, so each minute has 10 passes, and the minute never changes during a pass.
+The time, for example `09:04`, scrolls from right to left across the whole board as large digits. It is a 24-hour clock with a leading zero. One pass is 15 seconds, so each minute has 4 passes, and the minute never changes during a pass.
 
 The movement makes the digits readable. One still picture has too few pixels for a digit, but each part of a digit moves across many keys, and your eye adds them together. The digits are as high as the board: the top line is on the F row, the middle line is on the QWERTY row, and the bottom line is on the ZXCV row and the space bar row.
 
@@ -61,7 +61,7 @@ You can change these values in `keymap/config.h`. Then build the firmware again.
 | `HUE_CLOCK_SPLASH_STEPS` | 60 | Steps for one full turn of the color wheel |
 | `HUE_CLOCK_SPLASH_REACH` | 2 | Size of the mask (2 = the key and the keys that touch it) |
 
-The time of one pass (`RASTER_PASS_MS`, default 6000) is in `keymap/raster.h`. It must divide 60000. The shape and the position of the digits are in `keymap/raster.c`. If you change them, run the tests.
+The time of one pass (`RASTER_PASS_MS`, default 15000) is in `keymap/raster.h`. It must divide 60000. The shape and the position of the digits are in `keymap/raster.c`. If you change them, run the tests.
 
 ## Flash the firmware
 

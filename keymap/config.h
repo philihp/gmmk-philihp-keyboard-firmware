@@ -13,8 +13,4 @@
 #define HUE_CLOCK_SPLASH_STEP_MS 1000
 #define HUE_CLOCK_SPLASH_STEPS 60
 
-// Seconds key: Del, PgUp, PgDn or End (needs the host program)
-#define HUE_CLOCK_SPLASH_SECONDS_PERCENT 60 // value of the seconds key, percent (before the gamma)
-#define HUE_CLOCK_SPLASH_PULSE_MS 4000      // seconds pulse: 100% to 0% over this time, restarts each second
-
 // The settings of the number raster are in raster.h and raster.c.

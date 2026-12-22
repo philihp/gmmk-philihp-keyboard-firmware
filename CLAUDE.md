@@ -12,7 +12,7 @@ Context for Claude when it works on this repository. Read README.md for the user
 
 ## Build
 
-- Upstream QMK (qmk/qmk_firmware, master, built from commit 261e936, 2026-11-26) with arm-none-eabi-gcc 13.2.1.
+- Upstream QMK (qmk/qmk_firmware, master, built from commit 8994cbeb, 2026-12-21) with arm-none-eabi-gcc 13.2.1.
 - QMK targets: `gmmk/pro/rev1/ansi` and `gmmk/pro/rev2/ansi`, keymap name `philihp`. `build.sh` symlinks `keymap/` into the QMK tree.
 - The Rev 1 build needs `dfu-suffix` (from dfu-util) on the PATH.
 - `firmware/` holds the last built `.bin` files. Rebuild them after each change to `keymap/`, and keep both revisions building.
@@ -25,26 +25,27 @@ Context for Claude when it works on this repository. Read README.md for the user
   - `keyboard_post_init_user` selects `RGB_MATRIX_CUSTOM_HUE_CLOCK_SPLASH` at `RGB_MATRIX_MAXIMUM_BRIGHTNESS` with the `_noeeprom` calls (no EEPROM write on each boot).
   - `raw_hid_receive` passes reports to `clock_handle_report` and replies.
 - `config.h`: `NKRO_DEFAULT_ON`, `RGB_MATRIX_KEYPRESSES`, `LED_HITS_TO_REMEMBER 32`, and all `HUE_CLOCK_SPLASH_*` settings.
-- `rules.mk`: `ENCODER_MAP_ENABLE`, `RGB_MATRIX_CUSTOM_USER`, `RAW_ENABLE`, `SRC += clock.c`.
+- `rules.mk`: `ENCODER_MAP_ENABLE`, `RGB_MATRIX_CUSTOM_USER`, `RAW_ENABLE`, `SRC += clock.c raster.c`.
 - `clock.c` / `clock.h`: wall clock. It stores the ms of day and the timer value at the last sync, and computes the current time from the timer. Validates the report fields.
+- `raster.c` / `raster.h`: the number raster, the difference mask and the gamma table. Pure functions, no QMK.
 - `rgb_matrix_user.inc`: the `HUE_CLOCK_SPLASH` effect.
+
+`test/` (`node --test`) compiles the real `rgb_matrix_user.inc`, `raster.c` and `clock.c` for the host with small QMK stubs (`harness.c`). `leds.json` is a copy of the LED positions in the QMK `keyboard.json`. Use `render` in `harness.mjs` to make previews.
 
 ## How the effect works
 
 - It keeps no state of its own. It uses the QMK key hit tracker (`g_last_hit_tracker`): oldest hit first, `tick` = ms since the hit.
 - For each LED, it takes the most recent hit within the neighbor ellipse (dx²·169 + dy²·256 ≤ REACH·256·169; the key pitch is about 16 × 13 LED units). REACH 2 gives the key and the ring of keys that touch it (about 6 neighbors with the row stagger).
 - Hold then fade: fade elapsed = max(tick − HOLD_MS, tick of the next hit). So a hit starts to fade at min(hit + HOLD, next hit). A newer hit never fades longer than an older one, so the most recent hit is also the brightest.
-- Fade curve: (1 − t)³ for brightness. Saturation = SAT_END + (SAT_START − SAT_END) × the same curve.
-- Hue = ((ms / STEP_MS) % STEPS) × 256 / STEPS. The time source is the wall clock (ms of day) when the clock is set, else `g_rgb_timer`. A day is a whole number of minutes, so :00 is red. Hit time = now − tick, with wrap at midnight.
-- Layers, combined with a per-channel MAX (`hcs_over`): splash over clock keys over background. The MAX means that a splash fades into the background and never dips to dark.
-- Colors: splash hue H; background H + 85; hour key and seconds key H + 170 (= background + ⅓); minute tens pair and ones digit H (= background − ⅓).
-- Seconds pulse: brightness = clock brightness × (PULSE_MS − ms % 1000) / PULSE_MS, a linear ramp that restarts each second (100% to 75%).
-- The PWM is linear (no CIE curve), so 5% background looks brighter than 5%.
+- Each LED is a pixel with a perceptual value of 0–255. Order: picture (digits, seconds key) → difference with the mask → gamma 1.8 → brightness of the current hue at saturation 255. There is only one hue on the board at a time.
+- Mask fade curve: (1 − t)². The gamma comes after it, so the light of a black pixel falls as (1 − t)^3.6.
+- Hue = ((ms / STEP_MS) % STEPS) × 256 / STEPS. The time source is the wall clock (ms of day) when the clock is set, else `g_rgb_timer`. A day is a whole number of minutes, so :00 is red.
+- Digits: seven segments on five rows (y = 15, 26, 38, 49, 61). The value of a pixel is a ramp on its distance from the nearest segment, in key pitches. A strike is a difference: |value − mask|.
+- Seconds key: value = 60% × (PULSE_MS − ms % 1000) / PULSE_MS, a linear ramp that restarts each second.
+- The PWM is linear (no CIE curve), so the effect applies the gamma of 1.8 itself.
 
 ## LED numbers (ANSI, Rev 1 and Rev 2)
 
-- F1–F12: 6, 12, 18, 23, 28, 34, 39, 44, 50, 56, 61, 66
-- Number keys 0–9: 57, 7, 13, 19, 24, 29, 35, 40, 45, 51
 - Right column, top to bottom: Del 72, PgUp 75, PgDn 86, End 82
 - The encoder press has no LED.
 
@@ -59,7 +60,10 @@ Context for Claude when it works on this repository. Read README.md for the user
 - Knob output: the owner chose spare keycodes (F17–F19), not Raw HID, for the knob. F20–F24 do not work on macOS.
 - Push-to-talk on the knob press: F19 as a normal held key, plus NKRO on by default. A joystick button was considered, but common voice apps do not accept a joystick button as push-to-talk.
 - The clock needs a program on the Mac, because the keyboard has no real-time clock. We use Raw HID because it is private and the program needs no keyboard focus.
-- Choices that the owner did not specify (ask before you change them): the number keys show the ones digit of the minute; the seconds keys use the hour color; clock keys at 40% brightness and saturation 160; background saturation 96; "fade through pastels" means fade from full color to pastel, not a pastel flash.
+- Two digits at a time, hour then minute (2026-12-22): a simulation of the LED positions showed that four digits at once are only three keys wide each and run together into one bright band. The owner asked for large numbers that read from a distance.
+- Digit positions: the rows are staggered, so a small move can put a segment between two LEDs. The first position made 5 and 6 the same in the tens place. The test "any two minutes differ by one full key or more" protects this.
+- Black is off. The pastel background, the hour and tens on the F keys, and the ones digit on the number keys are gone, because they put light around and behind the digits.
+- Choices that the owner did not specify (ask before you change them): the 5 s cycle (2 s, 2 s, 1 s pause) and the 150 ms fades; 12-hour clock; the seconds key stays, at 60%; the mask keeps the 250 ms hold and the 1 s fade; full saturation.
 
 ## History of requests (in order)
 
@@ -69,11 +73,12 @@ Context for Claude when it works on this repository. Read README.md for the user
 4. Background: 5% pastel, 1/3 of the wheel from the splash hue.
 5. Clock on the F keys, the number keys and the right column (as in README.md).
 6. Move the host program to desk-agent, together with the S14Clock updates.
+7. Large numbers across the keys, with each LED as a pixel (gamma 1.8, in the current rainbow color). A key strike applies a difference mask. This replaced the splash colors, the background and the clock keys of 2 to 5.
 
 ## Open items
 
 - Switches: the owner wants new **tactile** switches. He needs 82, so a 90-pack. Candidates: Gateron Type R (strong, poppy bump), Gazzew Boba U4T 62g (large, rounded bump, quieter), Akko V3 Creamy Purple Pro (light 55 gf bump, budget). Not yet chosen: sharp bump or soft bump.
-- The clock and the latest lighting changes compiled and passed unit tests, but nobody has confirmed them on the board yet.
+- The number raster compiled and passed the host tests, but nobody has confirmed it on the board yet (readability from a distance, and key scan speed).
 
 ## Owner preferences for this project
 

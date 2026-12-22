@@ -4,12 +4,9 @@
 // hue of the rainbow cycle: it moves one step each second, and it goes around
 // the full color wheel in 60 seconds.
 //
-// The picture (when the host program has sent the time, see clock.h):
-//   - The hour and then the minute, as large digits across the number row,
-//     the letter rows and the space bar row (raster.h).
-//   - Del, PgUp, PgDn, End: the quarter of the minute. The key pulses each
-//     second, from its full value down on a PULSE_MS ramp.
-//   - All other pixels are black.
+// The picture is the time ("9:04") as large digits that scroll from right to
+// left across the whole board (raster.h). It shows when the host program has
+// sent the time (clock.h). All other pixels are black.
 //
 // When you press a key, that key and the keys around it get a difference
 // mask: a white pixel becomes black and fades back to white, and a black
@@ -40,12 +37,6 @@ RGB_MATRIX_EFFECT(HUE_CLOCK_SPLASH)
 #    endif
 #    ifndef HUE_CLOCK_SPLASH_STEPS
 #        define HUE_CLOCK_SPLASH_STEPS 60
-#    endif
-#    ifndef HUE_CLOCK_SPLASH_SECONDS_PERCENT
-#        define HUE_CLOCK_SPLASH_SECONDS_PERCENT 60
-#    endif
-#    ifndef HUE_CLOCK_SPLASH_PULSE_MS
-#        define HUE_CLOCK_SPLASH_PULSE_MS 4000
 #    endif
 // Neighbor test: an ellipse that matches the key pitch of the board
 // (about 16 units across and 13 units down). A value of 2 includes the
@@ -94,27 +85,10 @@ static uint8_t hcs_mask(led_point_t p) {
     return mask;
 }
 
-// LED numbers on the GMMK Pro ANSI (rev1 and rev2 use the same layout).
-static const uint8_t hcs_second_keys[4] = {72, 75, 86, 82}; // Del, PgUp, PgDn, End
-
 // Current time in ms: the wall clock when it is set, else time since power on.
 // Both are whole minutes apart from each other's :00, so hues stay aligned.
 static uint32_t hcs_now_ms(void) {
     return clock_is_set() ? clock_ms_of_day(g_rgb_timer) : g_rgb_timer;
-}
-
-// Value of the seconds key: a linear ramp that starts again each second.
-static uint8_t hcs_seconds_pixel(uint8_t led, uint32_t ms) {
-    const uint8_t quarter = (ms / 15000UL) % 4;
-    const uint8_t on      = 255 * HUE_CLOCK_SPLASH_SECONDS_PERCENT / 100;
-    if (led != hcs_second_keys[quarter]) return 0;
-    return (uint8_t)((uint32_t)on * (HUE_CLOCK_SPLASH_PULSE_MS - ms % 1000) / HUE_CLOCK_SPLASH_PULSE_MS);
-}
-
-// Value of one pixel of the picture, before the mask.
-static uint8_t hcs_picture(uint8_t led, uint32_t ms) {
-    const led_point_t p = g_led_config.point[led];
-    return MAX(raster_clock_pixel(ms, p.x, p.y), hcs_seconds_pixel(led, ms));
 }
 
 static bool HUE_CLOCK_SPLASH(effect_params_t *params) {
@@ -125,10 +99,11 @@ static bool HUE_CLOCK_SPLASH(effect_params_t *params) {
     const uint8_t  hue       = hcs_hue_at(now);
     for (uint8_t i = led_min; i < led_max; i++) {
         RGB_MATRIX_TEST_LED_FLAGS();
-        const uint8_t picture = has_clock ? hcs_picture(i, now) : 0;
-        const uint8_t value   = raster_difference(picture, hcs_mask(g_led_config.point[i]));
-        const hsv_t   hsv     = {hue, 255, scale8(max_val, raster_gamma(value))};
-        const rgb_t   c       = rgb_matrix_hsv_to_rgb(hsv);
+        const led_point_t p       = g_led_config.point[i];
+        const uint8_t     picture = has_clock ? raster_clock_pixel(now, p.x, p.y) : 0;
+        const uint8_t     value   = raster_difference(picture, hcs_mask(p));
+        const hsv_t       hsv     = {hue, 255, scale8(max_val, raster_gamma(value))};
+        const rgb_t       c       = rgb_matrix_hsv_to_rgb(hsv);
         rgb_matrix_set_color(i, c.r, c.g, c.b);
     }
     return rgb_matrix_check_finished_leds(led_max);

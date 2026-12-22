@@ -4,7 +4,7 @@ Custom [QMK](https://qmk.fm) firmware for the Glorious GMMK Pro (75%, ANSI). The
 
 - A knob that sends spare keys, so another program can use it.
 - Push-to-talk on the knob press.
-- A custom lighting effect: the keys are the pixels of a clock with large digits, and each key press inverts the pixels around the key.
+- A custom lighting effect: the keys are the pixels of a clock with large digits that scroll past, and each key press inverts the pixels around the key.
 
 The clock needs a program on the Mac that sends the local time to the keyboard. That program is [desk-agent](https://github.com/philihp/desk-agent), in its own repository. It also shows Claude quota gauges and calendar countdowns on an S14Clock.
 
@@ -45,17 +45,9 @@ The keyboard starts in the **hue clock splash** effect at full brightness on eac
 
 The clock shows only when desk-agent runs. Without it, all pixels are black, but a key press still shows.
 
-The digits use the number row, the three letter rows and the space bar row. These rows have space for two large digits, so the clock shows the hour and the minute one after the other. The cycle is 5 seconds:
+The time, for example `9:04`, scrolls from right to left across the whole board as large digits. It is a 12-hour clock with no leading zero. One pass is 6 seconds, so each minute has 10 passes, and the minute never changes during a pass.
 
-| Time in the cycle | Shows | Example at 2:47 PM |
-|---|---|---|
-| 0–2 s | The hour on a 12-hour clock, with no leading zero | 2 |
-| 2–4 s | The minute, always two digits | 47 |
-| 4–5 s | Nothing. After this pause, the next number is the hour. | |
-
-Each number fades in and out in 150 ms. A pixel at the edge of a digit has a value between black and white, because the keys of each row have an offset from the row above.
-
-Del, PgUp, PgDn and End show the quarter of the minute (0–14, 15–29, 30–44, 45–59). The key pulses each second.
+The movement makes the digits readable. One still picture has too few pixels for a digit, but each part of a digit moves across many keys, and your eye adds them together. The digits are as high as the board: the top line is on the F row, the middle line is on the QWERTY row, and the bottom line is on the ZXCV row and the space bar row.
 
 ### Settings
 
@@ -67,11 +59,9 @@ You can change these values in `keymap/config.h`. Then build the firmware again.
 | `HUE_CLOCK_SPLASH_HOLD_MS` | 250 | Hold time of the newest mask |
 | `HUE_CLOCK_SPLASH_STEP_MS` | 1000 | Time for each hue step |
 | `HUE_CLOCK_SPLASH_STEPS` | 60 | Steps for one full turn of the color wheel |
-| `HUE_CLOCK_SPLASH_SECONDS_PERCENT` | 60 | Value of the seconds key, percent (before the gamma) |
-| `HUE_CLOCK_SPLASH_PULSE_MS` | 4000 | Length of the seconds pulse ramp |
 | `HUE_CLOCK_SPLASH_REACH` | 2 | Size of the mask (2 = the key and the keys that touch it) |
 
-The times of the clock cycle (`RASTER_SHOW_MS`, `RASTER_CYCLE_MS`, `RASTER_FADE_MS`) are in `keymap/raster.h`. The shape and the position of the digits are in `keymap/raster.c`. If you change them, run the tests.
+The time of one pass (`RASTER_PASS_MS`, default 6000) is in `keymap/raster.h`. It must divide 60000. The shape and the position of the digits are in `keymap/raster.c`. If you change them, run the tests.
 
 ## Flash the firmware
 

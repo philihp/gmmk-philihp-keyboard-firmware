@@ -4,74 +4,94 @@ import { leds, render } from './harness.mjs'
 
 const HOUR = 3600000
 const MINUTE = 60000
-const SHOW_HOUR = 1000 // middle of the hour in the 5 s cycle
-const SHOW_MINUTE = 3000
-const PAUSE = 4500
+const PASS = 6000 // one scroll from right to left
+const SPEED = 500 / PASS // LED units per ms
+const START = 238 // left edge of the text at the start of a pass
 
-const LED = { esc: 0, f1: 6, three: 19, q: 8, b: 32, space: 33, zero: 57, p: 58, del: 72 }
-const SECONDS_KEYS = [72, 75, 86, 82]
+const LED = { f1: 6, zero: 57, q: 8, b: 32, space: 33, p: 58 }
+
+const at = (hour, minute, offset) => hour * HOUR + minute * MINUTE + offset
+
+// The left line of the 8 is on the 0 key (x = 145, y = 15).
+const WHITE_ZERO = at(8, 0, Math.round((START - 145) / SPEED))
+const ALL_BLACK = at(8, 0, 0)
 
 const range = (n) => [...Array(n).keys()]
-const at = (hour, minute, offset) => hour * HOUR + minute * MINUTE + offset
 const duties = (frame) => frame.map(({ duty }) => duty)
 const renderOne = (ms, hits) => duties(render([{ ms, hits }])[0])
-const withoutSeconds = (frame) => frame.filter((_, i) => !SECONDS_KEYS.includes(i))
 const gamma = (value) => Math.floor(255 * (value / 255) ** 1.8 + 0.5)
-const distance = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0)
 
-// 5 and 6 differ in one key only, so one full key is the best possible limit.
-test('any two minutes differ by one full key or more', () => {
-  const frames = render(range(60).map((minute) => ({ ms: at(9, minute, SHOW_MINUTE) }))).map(duties)
-  const pairs = range(60).flatMap((a) => range(a).map((b) => [a, b]))
-  const tooClose = pairs.filter(([a, b]) => distance(frames[a], frames[b]) < 255)
-  assert.deepEqual(tooClose, [])
+const samples = range(PASS / 20).map((n) => n * 20)
+const pass = (hour, minute) => render(samples.map((t) => ({ ms: at(hour, minute, t) }))).map(duties)
+
+// What the eye sees when it follows the text: the brightest light at each
+// column of the text (4 LED units wide) and each of the five full key rows.
+const ROWS = [0, 15, 26, 38, 49]
+const follow = (frames) =>
+  frames.reduce(
+    (seen, frame, n) =>
+      leds.reduce((acc, [x, y], i) => {
+        const key = `${Math.floor((x - (START - samples[n] * SPEED)) / 4)},${y}`
+        return ROWS.includes(y) ? acc.set(key, Math.max(acc.get(key) ?? 0, frame[i])) : acc
+      }, seen),
+    new Map(),
+  )
+const lightAt = (seen, x, y) => seen.get(`${Math.floor(x / 4)},${y}`) ?? 0
+// One character for each row and column: # is lit, . is black.
+const picture = (seen, columns) => ROWS.map((y) => columns.map((x) => (lightAt(seen, x, y) > 127 ? '#' : '.')).join(''))
+
+test('the eye that follows the text sees 9:04', () => {
+  const columns = [2, 22, 42, 74, 102, 122, 146, 174, 194, 218] // 9 (3), colon, 0 (3), 4 (3)
+  assert.deepEqual(picture(follow(pass(9, 4)), columns), [
+    '###.####.#',
+    '#.###.##.#',
+    '###.#.####',
+    '..###.#..#',
+    '###.###..#',
+  ])
 })
 
-test('0 has a black center and 8 has a white center', () => {
-  const [zero, eight] = render([{ ms: at(9, 0, SHOW_MINUTE) }, { ms: at(9, 8, SHOW_MINUTE) }]).map(duties)
-  const center = leds.findIndex(([x, y]) => x === 141 && y === 38) // L
-  assert.equal(zero[center], 0)
-  assert.equal(eight[center], 255)
+test('the ten digits all look different to the eye that follows them', () => {
+  const columns = [174, 194, 218]
+  const digits = range(10).map((minute) => picture(follow(pass(9, minute)), columns).join('/'))
+  assert.equal(new Set(digits).size, 10)
 })
 
-test('the hour uses a 12-hour clock and has no leading zero', () => {
-  const [midnight, noon, seven, nineteen, minuteSeven] = render([
-    { ms: at(0, 0, SHOW_HOUR) },
-    { ms: at(12, 0, SHOW_HOUR) },
-    { ms: at(7, 0, SHOW_HOUR) },
-    { ms: at(19, 0, SHOW_HOUR) },
-    { ms: at(9, 7, SHOW_MINUTE) },
-  ]).map(duties)
+test('the text moves from right to left', () => {
+  const center = (t) => {
+    const frame = renderOne(at(9, 4, t))
+    const total = frame.reduce((sum, v) => sum + v, 0)
+    return frame.reduce((sum, v, i) => sum + v * leds[i][0], 0) / total
+  }
+  assert.ok(center(600) > 180)
+  assert.ok(center(4600) < 60)
+})
+
+test('each pass starts and ends with black keys, for each time of the day', () => {
+  const edges = range(720).flatMap((n) => [n * MINUTE, n * MINUTE + PASS - 1])
+  assert.ok(render(edges.map((ms) => ({ ms }))).every((frame) => duties(frame).every((v) => v === 0)))
+})
+
+test('the light of a moving line has no dark step between two keys', () => {
+  const row = leds.flatMap(([x, y], i) => (y === 38 && x > 20 && x < 160 ? [i] : []))
+  // The hour 1 is one vertical line. Follow it alone while the rest is outside the row.
+  const light = range(100).map((n) => {
+    const t = Math.round((START - 40 - n) / SPEED)
+    const frame = renderOne(at(1, 0, t))
+    return row.filter((i) => Math.abs(leds[i][0] - (40 + n)) < 14).reduce((sum, i) => sum + frame[i], 0)
+  })
+  assert.ok(Math.min(...light) > 0.6 * Math.max(...light), `${Math.min(...light)}..${Math.max(...light)}`)
+})
+
+test('the hour uses a 12-hour clock', () => {
+  const [midnight, noon, seven, nineteen] = [0, 12, 7, 19].map((hour) => pass(hour, 0))
   assert.deepEqual(midnight, noon)
   assert.deepEqual(seven, nineteen)
-  assert.equal(seven[LED.three], 0)
-  assert.equal(minuteSeven[LED.three], 255)
-})
-
-test('nothing shows in the pause, except the seconds key', () => {
-  const frame = renderOne(at(9, 38, PAUSE))
-  assert.ok(withoutSeconds(frame).every((v) => v === 0))
-  assert.ok(frame[LED.del] > 0)
-})
-
-test('a number fades in and out', () => {
-  const [start, half, full, end] = render([0, 75, 150, 1999].map((offset) => ({ ms: at(8, 0, offset) }))).map((f) => duties(f)[LED.zero])
-  assert.equal(start, 0)
-  assert.equal(half, gamma(127))
-  assert.equal(full, 255)
-  assert.ok(end < 5)
-})
-
-test('the F row, Esc and the side LEDs stay black', () => {
-  const frame = renderOne(at(8, 0, SHOW_HOUR))
-  const outside = leds.flatMap(([x, y], i) => (y === 0 || x === 0 || (x === 224 && !SECONDS_KEYS.includes(i)) ? [i] : []))
-  assert.ok(outside.includes(LED.esc) && outside.includes(LED.f1))
-  assert.ok(outside.every((i) => frame[i] === 0))
 })
 
 test('a white pixel becomes black and fades back to white', () => {
   const ticks = [0, 250, 500, 750, 1000, 1250]
-  const values = render(ticks.map((tick) => ({ ms: at(8, 0, SHOW_HOUR), hits: [{ led: LED.zero, tick }] }))).map((f) => duties(f)[LED.zero])
+  const values = render(ticks.map((tick) => ({ ms: WHITE_ZERO, hits: [{ led: LED.zero, tick }] }))).map((f) => duties(f)[LED.zero])
   assert.equal(values[0], 0)
   assert.equal(values[1], 0)
   assert.equal(values.at(-1), 255)
@@ -80,7 +100,7 @@ test('a white pixel becomes black and fades back to white', () => {
 
 test('a black pixel becomes white and fades back to black', () => {
   const ticks = [0, 250, 500, 750, 1000, 1250]
-  const values = render(ticks.map((tick) => ({ ms: at(8, 0, SHOW_HOUR), hits: [{ led: LED.f1, tick }] }))).map((f) => duties(f)[LED.f1])
+  const values = render(ticks.map((tick) => ({ ms: ALL_BLACK, hits: [{ led: LED.f1, tick }] }))).map((f) => duties(f)[LED.f1])
   assert.equal(values[0], 255)
   assert.equal(values[1], 255)
   assert.equal(values.at(-1), 0)
@@ -88,7 +108,7 @@ test('a black pixel becomes white and fades back to black', () => {
 })
 
 test('a strike inverts the key and its neighbors, and no other key', () => {
-  const ms = at(8, 0, SHOW_HOUR)
+  const ms = WHITE_ZERO
   const [before, after] = render([{ ms }, { ms, hits: [{ led: LED.p, tick: 0 }] }]).map(duties)
   const changed = leds.flatMap((_, i) => (before[i] !== after[i] ? [i] : []))
   assert.ok(changed.length >= 6 && changed.length <= 7, `${changed.length} keys changed`)
@@ -98,7 +118,7 @@ test('a strike inverts the key and its neighbors, and no other key', () => {
 })
 
 test('a new strike starts the fade of the older one', () => {
-  const ms = at(9, 0, PAUSE)
+  const ms = ALL_BLACK
   const frame = renderOne(ms, [{ led: LED.q, tick: 200 }, { led: LED.p, tick: 100 }])
   assert.equal(frame[LED.p], 255)
   assert.ok(frame[LED.q] < 255 && frame[LED.q] > 0)
@@ -112,7 +132,7 @@ test('all pixels use the current hue at full saturation', () => {
 
 test('partly lit pixels follow the 1.8 gamma', () => {
   const steps = new Set(range(256).map(gamma))
-  const seen = new Set(renderOne(at(8, 8, SHOW_MINUTE)))
+  const seen = new Set(renderOne(WHITE_ZERO))
   assert.ok([...seen].every((v) => steps.has(v)))
   assert.ok([...seen].some((v) => v > 0 && v < 255))
 })

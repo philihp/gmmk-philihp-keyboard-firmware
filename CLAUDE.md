@@ -37,15 +37,15 @@ Context for Claude when it works on this repository. Read README.md for the user
 - It keeps no state of its own. It uses the QMK key hit tracker (`g_last_hit_tracker`): oldest hit first, `tick` = ms since the hit.
 - For each LED, it takes the most recent hit within the neighbor ellipse (dx²·169 + dy²·256 ≤ REACH·256·169; the key pitch is about 16 × 13 LED units). REACH 2 gives the key and the ring of keys that touch it (about 6 neighbors with the row stagger).
 - Hold then fade: fade elapsed = max(tick − HOLD_MS, tick of the next hit). So a hit starts to fade at min(hit + HOLD, next hit). A newer hit never fades longer than an older one, so the most recent hit is also the brightest.
-- Each LED is a pixel with a perceptual value of 0–255. Order: picture (digits, seconds key) → difference with the mask → gamma 1.8 → brightness of the current hue at saturation 255. There is only one hue on the board at a time.
+- Each LED is a pixel with a perceptual value of 0–255. Order: picture (scrolling time) → difference with the mask → gamma 1.8 → brightness of the current hue at saturation 255. There is only one hue on the board at a time.
 - Mask fade curve: (1 − t)². The gamma comes after it, so the light of a black pixel falls as (1 − t)^3.6.
 - Hue = ((ms / STEP_MS) % STEPS) × 256 / STEPS. The time source is the wall clock (ms of day) when the clock is set, else `g_rgb_timer`. A day is a whole number of minutes, so :00 is red.
-- Digits: seven segments on five rows (y = 15, 26, 38, 49, 61). The value of a pixel is a ramp on its distance from the nearest segment, in key pitches. A strike is a difference: |value − mask|.
-- Seconds key: value = 60% × (PULSE_MS − ms % 1000) / PULSE_MS, a linear ramp that restarts each second.
+- Marquee: the text `h:mm` moves 500 LED units in `RASTER_PASS_MS`. Its position is a pure function of the time of the day. Seven segments per digit, with horizontal lines at y = 0, 28 and 55. The value of a pixel is a ramp on its distance from the nearest segment, in key pitches, with a long ramp across and a short ramp down. A strike is a difference: |value − mask|.
 - The PWM is linear (no CIE curve), so the effect applies the gamma of 1.8 itself.
 
 ## LED numbers (ANSI, Rev 1 and Rev 2)
 
+- `test/leds.json` has the position of each LED, in LED number order.
 - Right column, top to bottom: Del 72, PgUp 75, PgDn 86, End 82
 - The encoder press has no LED.
 
@@ -60,10 +60,11 @@ Context for Claude when it works on this repository. Read README.md for the user
 - Knob output: the owner chose spare keycodes (F17–F19), not Raw HID, for the knob. F20–F24 do not work on macOS.
 - Push-to-talk on the knob press: F19 as a normal held key, plus NKRO on by default. A joystick button was considered, but common voice apps do not accept a joystick button as push-to-talk.
 - The clock needs a program on the Mac, because the keyboard has no real-time clock. We use Raw HID because it is private and the program needs no keyboard focus.
-- Two digits at a time, hour then minute (2026-12-22): a simulation of the LED positions showed that four digits at once are only three keys wide each and run together into one bright band. The owner asked for large numbers that read from a distance.
-- Digit positions: the rows are staggered, so a small move can put a segment between two LEDs. The first position made 5 and 6 the same in the tens place. The test "any two minutes differ by one full key or more" protects this.
-- Black is off. The pastel background, the hour and tens on the F keys, and the ones digit on the number keys are gone, because they put light around and behind the digits.
-- Choices that the owner did not specify (ask before you change them): the 5 s cycle (2 s, 2 s, 1 s pause) and the 150 ms fades; 12-hour clock; the seconds key stays, at 60%; the mask keeps the 250 ms hold and the 1 s fade; full saturation.
+- Marquee (owner's request, 2026-12-22): the first version showed two still digits, hour then minute, on the five lower rows. The owner tried it on the board and could not read it. Do not go back to still digits. Movement gives more samples of each digit, because each part of it crosses many keys.
+- The digits use the F row too, because the space bar row has too few LEDs for a line. The bottom line covers the ZXCV row and the space bar row.
+- The horizontal ramp is long so that a moving vertical line does not blink between two keys. A test protects this.
+- Black is off, and nothing on the board stays still: the pastel background, the F-key clock, the number-key clock and the seconds key are gone, because still lights hide the moving digits.
+- Choices that the owner did not specify (ask before you change them): one pass in 6 s; 12-hour clock; the mask keeps the 250 ms hold and the 1 s fade; full saturation; the side LEDs are pixels too.
 
 ## History of requests (in order)
 
@@ -74,11 +75,12 @@ Context for Claude when it works on this repository. Read README.md for the user
 5. Clock on the F keys, the number keys and the right column (as in README.md).
 6. Move the host program to desk-agent, together with the S14Clock updates.
 7. Large numbers across the keys, with each LED as a pixel (gamma 1.8, in the current rainbow color). A key strike applies a difference mask. This replaced the splash colors, the background and the clock keys of 2 to 5.
+8. Scroll the numbers past, as on a marquee display. This replaced the still digits of 7 and the seconds key.
 
 ## Open items
 
 - Switches: the owner wants new **tactile** switches. He needs 82, so a 90-pack. Candidates: Gateron Type R (strong, poppy bump), Gazzew Boba U4T 62g (large, rounded bump, quieter), Akko V3 Creamy Purple Pro (light 55 gf bump, budget). Not yet chosen: sharp bump or soft bump.
-- The number raster compiled and passed the host tests, but nobody has confirmed it on the board yet (readability from a distance, and key scan speed).
+- The marquee compiled and passed the host tests, but nobody has confirmed it on the board yet (readability and speed).
 
 ## Owner preferences for this project
 

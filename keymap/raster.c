@@ -3,35 +3,45 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// Positions are LED units (g_led_config). One unit of distance here is 1/256
-// of the key pitch, which is 14.5 LED units across and 11.5 down.
-#define PITCH_X2 29
+// Positions are LED units (g_led_config): the board is 224 wide and 64 high.
+// The text is `int32_t` in 1/16 of an LED unit across, so that it moves
+// smoothly between two LEDs.
+#define SUB 16
+
+// The key pitch is 14.5 LED units across and 11.5 down.
+#define PITCH_X (29 * SUB / 2)
 #define PITCH_Y2 23
 
-// Two digits side by side. The five rows of a digit are the number row, the
-// three letter rows and the space bar row. The gap is around the space bar.
-//
-// These positions are not free: each digit pair must differ by one full key or
-// more, and the rows are staggered. If you move a digit, run the tests.
-#define DIGIT_WIDTH 48
-#define TENS_X 29
-#define ONES_X 122
-#define TOP_Y 15
-#define MIDDLE_Y 38
-#define BOTTOM_Y 61
+// A digit is as high as the board. The top line is on the F row, the middle
+// line is on the QWERTY row, and the bottom line is on both the ZXCV row and
+// the space bar row, because the space bar row has too few LEDs for a line.
+#define TOP_Y 0
+#define MIDDLE_Y 28
+#define BOTTOM_Y 55
+#define COLON_HIGH_Y 15
+#define COLON_LOW_Y 38
+#define DIGIT_WIDTH 44
+#define GLYPH_GAP 29
 
-// A pixel is white up to STROKE from the center line of a segment. Then it
-// falls on a ramp of length SOFT to black (0.3 and 0.4 of the key pitch).
-#define STROKE 77
-#define SOFT 102
+// The text starts just past the right edge and moves TRAVEL in one pass. The
+// longest text is 248 wide, so it is just past the left edge at the end.
+#define START_X 238
+#define TRAVEL 500
+
+// A pixel is white up to a distance from the center line of a segment. Then
+// it falls on a ramp to black. The unit is 1/256 of the key pitch. The ramp
+// across is long, so that a moving line gives its light to the next key
+// without a dark step.
+#define STROKE_X 77
+#define SOFT_X 154
+#define STROKE_Y 141
+#define SOFT_Y 77
 
 #define SEGMENTS 7
 #define HOUR_MS 3600000UL
 #define MINUTE_MS 60000UL
 
-_Static_assert(60000 % RASTER_CYCLE_MS == 0, "the cycle must divide one minute");
-_Static_assert(2 * RASTER_SHOW_MS <= RASTER_CYCLE_MS, "both numbers must fit in the cycle");
-_Static_assert(RASTER_FADE_MS > 0 && 2 * RASTER_FADE_MS <= RASTER_SHOW_MS, "the fades must fit in the show time");
+_Static_assert(60000 % RASTER_PASS_MS == 0, "the pass must divide one minute");
 
 typedef struct {
     uint8_t x0, y0, x1, y1;
@@ -48,8 +58,9 @@ static const segment_t segments[SEGMENTS] = {
     {0, MIDDLE_Y, DIGIT_WIDTH, MIDDLE_Y},           // g: middle
 };
 
-// Bit n is segment n (bit 0 = a ... bit 6 = g).
-static const uint8_t digit_segments[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+// Bit n is segment n (bit 0 = a ... bit 6 = g). A 1 uses the left segments,
+// because it is only one line wide.
+static const uint8_t digit_segments[10] = {0x3F, 0x30, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
 
 static const uint8_t gamma_1_8[256] = {
       0,   0,   0,   0,   0,   0,   0,   0,   1,   1,   1,   1,   1,   1,   1,   2,
@@ -70,11 +81,15 @@ static const uint8_t gamma_1_8[256] = {
     229, 230, 232, 234, 236, 237, 239, 241, 243, 244, 246, 248, 250, 251, 253, 255,
 };
 
-static uint32_t min_u32(uint32_t a, uint32_t b) {
+static int32_t max_i32(int32_t a, int32_t b) {
+    return a > b ? a : b;
+}
+
+static uint8_t min_u8(uint8_t a, uint8_t b) {
     return a < b ? a : b;
 }
 
-static int32_t max_i32(int32_t a, int32_t b) {
+static uint8_t max_u8(uint8_t a, uint8_t b) {
     return a > b ? a : b;
 }
 
@@ -83,28 +98,37 @@ static int32_t outside(int32_t v, int32_t low, int32_t high) {
     return max_i32(0, max_i32(low - v, v - high));
 }
 
-// Value of a pixel for its distance from a segment.
-static uint8_t coverage(int32_t distance) {
-    if (distance <= STROKE) return 255;
-    if (distance >= STROKE + SOFT) return 0;
-    return (uint8_t)((STROKE + SOFT - distance) * 255 / SOFT);
+// 255 up to `stroke`, then a ramp of length `soft` down to 0.
+static uint8_t ramp(int32_t distance, int32_t stroke, int32_t soft) {
+    if (distance <= stroke) return 255;
+    if (distance >= stroke + soft) return 0;
+    return (uint8_t)((stroke + soft - distance) * 255 / soft);
 }
 
+// Value of the pixel (x, y) for one segment. x is in 1/16 of an LED unit.
 static uint8_t segment_pixel(segment_t s, int32_t x, int32_t y) {
-    return coverage(max_i32(outside(x, s.x0, s.x1) * 512 / PITCH_X2, outside(y, s.y0, s.y1) * 512 / PITCH_Y2));
+    const uint8_t across = ramp(outside(x, s.x0 * SUB, s.x1 * SUB) * 256 / PITCH_X, STROKE_X, SOFT_X);
+    if (across == 0) return 0;
+    return min_u8(across, ramp(outside(y, s.y0, s.y1) * 512 / PITCH_Y2, STROKE_Y, SOFT_Y));
 }
 
 static uint8_t digit_pixel(uint8_t digit, int32_t x, int32_t y) {
     uint8_t value = 0;
     for (size_t i = 0; i < SEGMENTS; i++) {
-        if (digit_segments[digit] & (1 << i)) value = (uint8_t)max_i32(value, segment_pixel(segments[i], x, y));
+        if (digit_segments[digit] & (1 << i)) value = max_u8(value, segment_pixel(segments[i], x, y));
     }
     return value;
 }
 
-static uint8_t number_pixel(uint8_t number, bool leading_zero, uint8_t x, uint8_t y) {
-    const uint8_t tens = (number >= 10 || leading_zero) ? digit_pixel(number / 10, (int32_t)x - TENS_X, y) : 0;
-    return (uint8_t)max_i32(tens, digit_pixel(number % 10, (int32_t)x - ONES_X, y));
+static uint8_t colon_pixel(int32_t x, int32_t y) {
+    const segment_t high = {0, COLON_HIGH_Y, 0, COLON_HIGH_Y};
+    const segment_t low  = {0, COLON_LOW_Y, 0, COLON_LOW_Y};
+    return max_u8(segment_pixel(high, x, y), segment_pixel(low, x, y));
+}
+
+// Distance from the left edge of a digit to the left edge of the next glyph.
+static int32_t digit_advance(uint8_t digit) {
+    return ((digit == 1 ? 0 : DIGIT_WIDTH) + GLYPH_GAP) * SUB;
 }
 
 static uint8_t hour_12(uint32_t ms) {
@@ -112,17 +136,22 @@ static uint8_t hour_12(uint32_t ms) {
     return hour == 0 ? 12 : hour;
 }
 
-// Brightness of a number `at` ms after it starts: fade in, hold, fade out.
-static uint32_t envelope(uint32_t at) {
-    return min_u32(RASTER_FADE_MS, min_u32(at, RASTER_SHOW_MS - at));
+// Value of the text "h:mm". x is relative to the left edge of the text.
+static uint8_t text_pixel(uint8_t hour, uint8_t minute, int32_t x, int32_t y) {
+    const bool    has_tens = hour >= 10;
+    const int32_t ones_x   = has_tens ? digit_advance(hour / 10) : 0;
+    const int32_t colon_x  = ones_x + digit_advance(hour % 10);
+    const int32_t tens_m_x = colon_x + GLYPH_GAP * SUB;
+    const int32_t ones_m_x = tens_m_x + digit_advance(minute / 10);
+    const uint8_t hours    = max_u8(has_tens ? digit_pixel(hour / 10, x, y) : 0, digit_pixel(hour % 10, x - ones_x, y));
+    const uint8_t minutes  = max_u8(digit_pixel(minute / 10, x - tens_m_x, y), digit_pixel(minute % 10, x - ones_m_x, y));
+    return max_u8(max_u8(hours, minutes), colon_pixel(x - colon_x, y));
 }
 
 uint8_t raster_clock_pixel(uint32_t ms, uint8_t x, uint8_t y) {
-    const uint32_t at      = ms % RASTER_CYCLE_MS;
-    const bool     is_hour = at < RASTER_SHOW_MS;
-    if (at >= 2 * RASTER_SHOW_MS) return 0;
-    const uint8_t value = is_hour ? number_pixel(hour_12(ms), false, x, y) : number_pixel((ms / MINUTE_MS) % 60, true, x, y);
-    return (uint8_t)(value * envelope(at % RASTER_SHOW_MS) / RASTER_FADE_MS);
+    const int32_t moved = (int32_t)((ms % RASTER_PASS_MS) * TRAVEL * SUB / RASTER_PASS_MS);
+    const int32_t left  = START_X * SUB - moved;
+    return text_pixel(hour_12(ms), (ms / MINUTE_MS) % 60, x * SUB - left, y);
 }
 
 uint8_t raster_difference(uint8_t value, uint8_t mask) {

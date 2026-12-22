@@ -4,7 +4,7 @@ Custom [QMK](https://qmk.fm) firmware for the Glorious GMMK Pro (75%, ANSI). The
 
 - A knob that sends spare keys, so another program can use it.
 - Push-to-talk on the knob press.
-- A custom lighting effect: a color splash on each key press, a dim pastel background, and a clock on the F keys, the number keys and the right column.
+- A custom lighting effect: the keys are the pixels of a clock with large digits, and each key press inverts the pixels around the key.
 
 The clock needs a program on the Mac that sends the local time to the keyboard. That program is [desk-agent](https://github.com/philihp/desk-agent), in its own repository. It also shows Claude quota gauges and calendar countdowns on an S14Clock.
 
@@ -14,6 +14,7 @@ The clock needs a program on the Mac that sends the local time to the keyboard. 
 |---|---|
 | `keymap/` | The QMK keymap source. QMK compiles it as `keyboards/gmmk/pro/<rev>/ansi/keymaps/philihp`. |
 | `firmware/` | Built `.bin` files for Rev 1 and Rev 2. |
+| `test/` | Host tests of the lighting effect. |
 | `build.sh` | Builds the firmware for both revisions. |
 
 ## Keys
@@ -35,24 +36,26 @@ We use F17 to F19 because macOS ignores F20 to F24.
 
 The keyboard starts in the **hue clock splash** effect at full brightness on each power-on. Fn+W and Fn+S change the brightness until the next restart.
 
-- **Splash.** When you press a key, that key and the keys that touch it flash. The newest splash holds for 250 ms. Then it fades over 1 second on an ease-out curve (brightness = (1 − t)³). The saturation fades on the same curve, from full color to pastel. When you press a new key, the older splash starts its fade at once.
-- **Splash color.** The color comes from the time of the key press. The hue moves one step each second and goes around the color wheel in 60 seconds. When the clock is set, second :00 of each minute is red.
-- **Background.** All keys show a pastel at 5% brightness. Its hue is 1/3 of the color wheel past the splash hue. A splash fades down into the background, not to dark.
+- **Pixels.** Each LED is one pixel. A pixel has a value from 0.0 (black) to 1.0 (white). The firmware applies a gamma of 1.8 to the value and shows it in the current color.
+- **Color.** All pixels have the same hue at full saturation. The hue moves one step each second and goes around the color wheel in 60 seconds. When the clock is set, second :00 of each minute is red.
+- **Key press.** When you press a key, that key and the keys that touch it get a difference mask (new value = |value − mask|). A white pixel becomes black and fades back to white. A black pixel becomes white and fades back to black.
+- **Fade.** The newest mask holds for 250 ms. Then it fades over 1 second on an ease-out curve (mask = (1 − t)²). When you press a new key, the older mask starts its fade at once.
 
 ### Clock
 
-The clock shows only when desk-agent runs. Example at 2:47:33 PM:
+The clock shows only when desk-agent runs. Without it, all pixels are black, but a key press still shows.
 
-| Keys | Shows | Example |
+The digits use the number row, the three letter rows and the space bar row. These rows have space for two large digits, so the clock shows the hour and the minute one after the other. The cycle is 5 seconds:
+
+| Time in the cycle | Shows | Example at 2:47 PM |
 |---|---|---|
-| F1 to F12 | The hour on a 12-hour clock (F1 = 1, F12 = 12) | F2 |
-| F-key pairs (F1+F2 = 0, F3+F4 = 1, …, F11+F12 = 5) | The tens digit of the minute | F9 + F10 |
-| Number keys 0 to 9 | The ones digit of the minute | 7 |
-| Del, PgUp, PgDn, End | The quarter of the minute (0–14, 15–29, 30–44, 45–59) | PgDn |
+| 0–2 s | The hour on a 12-hour clock, with no leading zero | 2 |
+| 2–4 s | The minute, always two digits | 47 |
+| 4–5 s | Nothing. After this pause, the next number is the hour. | |
 
-The seconds key pulses each second. The pulse starts at 100% and falls on a 4-second ramp, so it drops to 75% before the next second starts it again.
+Each number fades in and out in 150 ms. A pixel at the edge of a digit has a value between black and white, because the keys of each row have an offset from the row above.
 
-If the splash hue is H, the background is H + ⅓. The hour key and the seconds key use H + ⅔. The minute keys use H.
+Del, PgUp, PgDn and End show the quarter of the minute (0–14, 15–29, 30–44, 45–59). The key pulses each second.
 
 ### Settings
 
@@ -60,19 +63,15 @@ You can change these values in `keymap/config.h`. Then build the firmware again.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `HUE_CLOCK_SPLASH_FADE_MS` | 1000 | Length of the splash fade |
-| `HUE_CLOCK_SPLASH_HOLD_MS` | 250 | Hold time of the newest splash |
+| `HUE_CLOCK_SPLASH_FADE_MS` | 1000 | Length of the mask fade |
+| `HUE_CLOCK_SPLASH_HOLD_MS` | 250 | Hold time of the newest mask |
 | `HUE_CLOCK_SPLASH_STEP_MS` | 1000 | Time for each hue step |
 | `HUE_CLOCK_SPLASH_STEPS` | 60 | Steps for one full turn of the color wheel |
-| `HUE_CLOCK_SPLASH_SAT_START` | 255 | Saturation at the flash |
-| `HUE_CLOCK_SPLASH_SAT_END` | 64 | Saturation at the end of the fade |
-| `HUE_CLOCK_SPLASH_BG_HUE_OFFSET` | 85 | Background hue offset (256 / 3) |
-| `HUE_CLOCK_SPLASH_BG_SAT` | 96 | Background saturation |
-| `HUE_CLOCK_SPLASH_BG_PERCENT` | 5 | Background brightness, percent |
-| `HUE_CLOCK_SPLASH_CLOCK_SAT` | 160 | Saturation of the clock keys |
-| `HUE_CLOCK_SPLASH_CLOCK_PERCENT` | 40 | Brightness of the clock keys, percent |
+| `HUE_CLOCK_SPLASH_SECONDS_PERCENT` | 60 | Value of the seconds key, percent (before the gamma) |
 | `HUE_CLOCK_SPLASH_PULSE_MS` | 4000 | Length of the seconds pulse ramp |
-| `HUE_CLOCK_SPLASH_REACH` | 2 | Size of the splash (2 = the key and the keys that touch it) |
+| `HUE_CLOCK_SPLASH_REACH` | 2 | Size of the mask (2 = the key and the keys that touch it) |
+
+The times of the clock cycle (`RASTER_SHOW_MS`, `RASTER_CYCLE_MS`, `RASTER_FADE_MS`) are in `keymap/raster.h`. The shape and the position of the digits are in `keymap/raster.c`. If you change them, run the tests.
 
 ## Flash the firmware
 
@@ -105,6 +104,10 @@ Before desk-agent, this repository had the program in `host/`, with the LaunchAg
 
 1. Install QMK: `brew install qmk/qmk/qmk`, then `qmk setup`.
 2. Run `./build.sh`. It links `keymap/` into your QMK tree (`$QMK_HOME`, default `~/qmk_firmware`) for Rev 1 and Rev 2, builds both, and copies the `.bin` files to `firmware/`.
+
+## Test the lighting
+
+Run `node --test`. It needs Node.js and a C compiler, but not QMK. The tests compile the effect for the host and look at the value of each LED.
 
 ## Raw HID protocol
 

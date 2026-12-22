@@ -83,7 +83,7 @@ void keyboard_post_init_user(void) {
 }
 #endif
 
-// The host clock program sends the local time over Raw HID (see host/).
+// The host clock program sends the local time over Raw HID (desk-agent).
 // The keyboard answers with the first byte and 1 (accepted) or 0 (rejected).
 #include "raw_hid.h"
 #include "clock.h"

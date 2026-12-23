@@ -30,7 +30,7 @@ Context for Claude when it works on this repository. Read README.md for the user
 - `raster.c` / `raster.h`: the number raster, the difference mask and the gamma table. Pure functions, no QMK.
 - `rgb_matrix_user.inc`: the `HUE_CLOCK_SPLASH` effect.
 
-`test/` (`node --test`) compiles the real `rgb_matrix_user.inc`, `raster.c` and `clock.c` for the host with small QMK stubs (`harness.c`). `leds.json` is a copy of the LED positions in the QMK `keyboard.json`. Use `render` in `harness.mjs` to make previews.
+`test/` (`node --test`) compiles (with the marquee on and off) the real `rgb_matrix_user.inc`, `raster.c` and `clock.c` for the host with small QMK stubs (`harness.c`). `leds.json` is a copy of the LED positions in the QMK `keyboard.json`. Use `renderMarquee` or `renderPlain` in `harness.mjs` to make previews.
 
 ## How the effect works
 
@@ -60,6 +60,7 @@ Context for Claude when it works on this repository. Read README.md for the user
 - Knob output: the owner chose spare keycodes (F17–F19), not Raw HID, for the knob. F20–F24 do not work on macOS.
 - Push-to-talk on the knob press: F19 as a normal held key, plus NKRO on by default. A joystick button was considered, but common voice apps do not accept a joystick button as push-to-talk.
 - The clock needs a program on the Mac, because the keyboard has no real-time clock. We use Raw HID because it is private and the program needs no keyboard focus.
+- The marquee is off (`HUE_CLOCK_SPLASH_MARQUEE 0`, owner's request, 2026-12-22, after three versions of the numbers on the board). Only the keys around a key press light up, in the current hue. The code and its tests stay, so that the setting can turn it on again. Do not turn it on without a request.
 - Marquee (owner's request, 2026-12-22): the first version showed two still digits, hour then minute, on the five lower rows. The owner tried it on the board and could not read it. Do not go back to still digits. Movement gives more samples of each digit, because each part of it crosses many keys.
 - Speed: 625 units in 15 s (41.7 units per second). The owner tried 500 units in 6 s and asked for half of that speed, and for a 24-hour clock. `00:00` is too wide for a pass of 12 s at this speed, and the pass must divide 60 s.
 - Space between digits: 44 units. It was 29, and the owner asked for one key width (14.5) more. The two digits at the colon are also one key width farther apart.
@@ -79,11 +80,11 @@ Context for Claude when it works on this repository. Read README.md for the user
 7. Large numbers across the keys, with each LED as a pixel (gamma 1.8, in the current rainbow color). A key strike applies a difference mask. This replaced the splash colors, the background and the clock keys of 2 to 5.
 8. Scroll the numbers past, as on a marquee display. This replaced the still digits of 7 and the seconds key.
 9. Half the scroll speed, a 24-hour clock, and one more key width of space between the digits.
+10. Turn the marquee off. Only light the LEDs around a typed key.
 
 ## Open items
 
 - Switches: the owner wants new **tactile** switches. He needs 82, so a 90-pack. Candidates: Gateron Type R (strong, poppy bump), Gazzew Boba U4T 62g (large, rounded bump, quieter), Akko V3 Creamy Purple Pro (light 55 gf bump, budget). Not yet chosen: sharp bump or soft bump.
-- The marquee compiled and passed the host tests, but the owner said that the first speed was "closer". Nobody has confirmed the half speed on the board yet.
 
 ## Owner preferences for this project
 
